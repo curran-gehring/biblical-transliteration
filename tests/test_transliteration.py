@@ -229,6 +229,52 @@ def test_hebrew_vocal_shewa_after_qamats_gadol(heb, surface, sbl, simple, phonet
     assert heb.transliterate(surface, scheme=HScheme.PHONETIC) == phonetic, why
 
 
+# Shureq (וּ) is a long vowel, so a shewa on the next consonant is vocal. The
+# conjunction וּ before a shewa-bearing consonant is the common case.
+SHEWA_AFTER_SHUREQ_CASES = [
+    # (surface, sbl, phonetic, why)
+    ("וּדְעוּ", "ûḏǝʿû", "oo-deh-OO", "Ps 46:11 'and know', not ûḏʿû / ood-OO"),
+    ("וּבְנֵי", "ûḇǝnê", "oo-veh-NEY", "'and the sons of', not ûḇnê"),
+]
+
+
+@pytest.mark.parametrize("surface,sbl,phonetic,why", SHEWA_AFTER_SHUREQ_CASES)
+def test_hebrew_vocal_shewa_after_shureq(heb, surface, sbl, phonetic, why):
+    assert heb.transliterate(surface, scheme=HScheme.SBL) == sbl, why
+    assert heb.transliterate(surface, scheme=HScheme.PHONETIC) == phonetic, why
+
+
+# Maqqef only shortens the qamats of a word that loses its stress to the next
+# word when that qamats is the word's only vowel (כָּל־ kol). A multi-syllable
+# noun keeps its long ā (מִשְׂגָּב־ miśgāḇ, Ps 46:8/12). Wayyiqtol forms are the
+# known exception: their final qamats is historically short (וַיָּקָם־ wayyāqom).
+MAQQEF_QAMATS_CASES = [
+    # (surface, sbl, phonetic, why)
+    ("מִשְׂגָּב־לָנוּ", "miśgāḇ-lānû", "mis-GAHV-LAH-noo", "Ps 46:8 'our fortress', not miśgoḇ"),
+    ("כָּל־", "kol-", "KOHL-", "monosyllable before maqqef stays qatan"),
+    ("וַיָּקָם־", "wayyāqom-", None, "wayyiqtol keeps its qatan"),
+    ("דָּבָר־", "dāḇār-", "dah-VAHR-", "open penult still counts as an earlier syllable"),
+    ("אֲרָם־", "ʾărām-", None, "a hataf vowel is an earlier syllable"),
+    ("וְכָל־", "wǝḵol-", None, "a prefix's vocal shewa does not make kol long"),
+    ("וַיְסַבָּב־", "waysabbāḇ-", None, "dagesh on a LATER consonant is not wayyiqtol"),
+]
+
+
+@pytest.mark.parametrize("surface,phonetic,why", [
+    ("וּ֭דְעוּ", "oo-deh-OO", "dehi (U+05AD) is prepositive: on the first letter, not the stress"),
+    ("הַ֠דָּבָ֩ר", "hah-dah-VAHR", "telisha gedolah/qetanah sit on the word's edges, not the stress"),
+])
+def test_hebrew_positional_accents_do_not_mark_stress(heb, surface, phonetic, why):
+    assert heb.transliterate(surface, scheme=HScheme.PHONETIC) == phonetic, why
+
+
+@pytest.mark.parametrize("surface,sbl,phonetic,why", MAQQEF_QAMATS_CASES)
+def test_hebrew_qamats_before_maqqef(heb, surface, sbl, phonetic, why):
+    assert heb.transliterate(surface, scheme=HScheme.SBL) == sbl, why
+    if phonetic is not None:
+        assert heb.transliterate(surface, scheme=HScheme.PHONETIC) == phonetic, why
+
+
 # Negative controls: a vav+holam whose preceding consonant is vowel-less IS a
 # holam male mater and must remain a bare /ō/ (the fix must not regress these).
 HOLAM_MALE_MATER_CASES = [

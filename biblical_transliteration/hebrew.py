@@ -137,6 +137,11 @@ FINAL_FORMS = {
 
 # Special marks
 DAGESH = '\u05BC'
+
+# Te'amim written on a fixed letter rather than the stressed syllable:
+# prepositive yetiv, telisha gedolah, dehi; postpositive segolta, pashta,
+# telisha qetanah, zinor.
+POSITIONAL_TEAMIM = frozenset('\u059A\u05A0\u05AD\u0592\u0599\u05A9\u05AE')
 SHIN_DOT = '\u05C1'
 SIN_DOT = '\u05C2'
 
@@ -290,7 +295,10 @@ class HebrewTransliterator:
             result.append(transliterated)
 
             if is_phonetic:
-                has_taam = any('֑' <= m <= '֯' for m in marks)
+                # Prepositive/postpositive te'amim sit on a word's first/last
+                # letter whatever its stress, so they cannot locate it.
+                has_taam = any('֑' <= m <= '֯' and m not in POSITIONAL_TEAMIM
+                               for m in marks)
                 # Strip the maqaf-as-vowel hyphen from the unit text — it's a
                 # word-boundary marker, not part of the syllable.
                 unit_text = transliterated.replace('-', '')
@@ -1176,7 +1184,7 @@ class HebrewTransliterator:
             if ch in " \t\n":
                 break
             if ch == MAQQEF:
-                return True
+                return self._maqqef_shortens_qamats(chars, index)
             if self._is_hebrew(ch):
                 next_consonant_idx = k
                 # A maqqef beyond the next consonant signals qatan only when
@@ -1198,7 +1206,7 @@ class HebrewTransliterator:
                         or ch == 'א'                              # silent aleph
                     )
                     if not is_open_mater:
-                        return True
+                        return self._maqqef_shortens_qamats(chars, index)
                 break
             if not self._is_combining_mark(ch):
                 break
@@ -1232,6 +1240,32 @@ class HebrewTransliterator:
 
         return False
     
+    def _maqqef_shortens_qamats(self, chars: list, index: int) -> bool:
+        """Whether maqqef makes the qamats at ``index`` qatan.
+
+        Only a qamats that is its word's sole vowel (כָּל־ kol) or the final
+        qamats of a wayyiqtol (וַיָּקָם־ wayyāqom) is historically short. A
+        multi-syllable noun keeps its long ā (מִשְׂגָּב־ miśgāḇ).
+        """
+        # Hatafs count as syllables (אֲרָם־ ʾărām); plain shewa does not, so a
+        # prefix keeps kol short (וְכָל־ wǝḵol).
+        FULL_VOWELS = ("\u05B1", "\u05B2", "\u05B3", "\u05B4", "\u05B5",
+                       "\u05B6", "\u05B7", "\u05B8", "\u05B9", "\u05BA",
+                       "\u05BB", "\u05C7")
+        start = index
+        while start > 0 and chars[start - 1] not in (" ", "\t", "\n", "\u05BE"):
+            start -= 1
+        # ``index`` is the qamats-bearing consonant; everything before it in
+        # the maqqef segment is earlier syllables.
+        segment = chars[start:index]
+        consonants = [i for i, ch in enumerate(segment) if self._is_hebrew(ch)]
+        if not any(ch in FULL_VOWELS for ch in segment):
+            return True
+        is_wayyiqtol = (len(consonants) >= 2 and segment[0] == "ו"
+                        and "\u05B7" in segment[1:consonants[1]]
+                        and DAGESH in segment[consonants[1]:(consonants + [len(segment)])[2]])
+        return is_wayyiqtol
+
     def _is_vocal_shva(self, char: str, marks: list, chars: list = None, index: int = None) -> bool:
         """
         Determine if a shva is vocal (na) or silent (nach).
@@ -1332,6 +1366,13 @@ class HebrewTransliterator:
         
         if next_consonant == char:
             return True  # Shva before identical consonant is vocal
+
+        # Shureq (vowel-less vav with dagesh, e.g. conjunction וּ) is a long
+        # vowel, so the shva after it is vocal: וּדְעוּ ûḏǝʿû, not ûḏʿû.
+        if (prev_consonant_idx is not None and chars[prev_consonant_idx] == 'ו'
+                and not any('\u05B0' <= v <= '\u05BB' or v == '\u05C7' for v in prev_vowels)
+                and DAGESH in chars[prev_consonant_idx + 1:index]):
+            return True
         
         # Consecutive shvas rule: if previous consonant also has shva, THIS shva is vocal
         # (First shva closes syllable, second shva opens next syllable)
