@@ -6,8 +6,8 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
 Biblical Hebrew and Koine Greek transliteration in three schemes — academic
-([SBL](https://www.sbl-site.org/assets/pdfs/SBLHSrevised2_09.pdf)), simple
-ASCII, and phonetic. Pure Python, no dependencies.
+([SBL](https://www.sbl-site.org/assets/pdfs/SBLHSrevised2_09.pdf)), simplified
+Latin, and phonetic. Pure Python, no dependencies.
 
 ```python
 from biblical_transliteration import (
@@ -39,7 +39,7 @@ Each transliterator supports three output styles via `TransliterationScheme`:
 | Scheme | Hebrew (`שָׁלוֹם`) | Greek (`λόγος`) | Use when |
 | --- | --- | --- | --- |
 | `SBL` | `šālôm` | `logos` | Academic writing, scholarly publications, lexicon entries. Full SBL Handbook of Style diacritics. |
-| `SIMPLE` | `shalom` | `logos` | Reader-friendly Latin, no diacritics. Good for UI labels and casual contexts. |
+| `SIMPLE` | `shalom` | `logos` | Reader-friendly Latin. Hebrew retains ḥ for ח (chet). Good for UI labels and casual contexts. |
 | `PHONETIC` | `shah-LOHM` | `LAH-gahs` | Pronunciation cues with syllable boundaries and stress (capitalized syllable). Hebrew is spelled for modern-Hebrew pronunciation, Greek for Erasmian (Mounce-style seminary) pronunciation. For learners and audio-aligned uses. |
 
 ## What this handles
@@ -87,7 +87,7 @@ Each transliterator supports three output styles via `TransliterationScheme`:
 Open-source transliterators tend to pick one and stick with it, which forces
 you to choose between accuracy (SBL is hard to read for non-specialists) and
 readability (loose ASCII loses important phonemic distinctions). Three
-schemes lets you produce SBL-compliant output for academic work, ASCII for
+schemes let you produce SBL-compliant output for academic work, simplified Latin for
 UI labels, and pronunciation cues for learners — from the same source text.
 
 ## Why a separate Hebrew + Greek package?

@@ -133,6 +133,18 @@ DIPHTHONGS = [
     ('ΗΥ', ('ĒU', 'EU', 'EW')),
 ]
 
+_DIPHTHONG_MAP = dict(DIPHTHONGS)
+
+
+def _diphthong(first: str, second: str) -> Optional[str]:
+    """A proper diphthong carries its accent on the second vowel."""
+    base, marks = get_base_and_diacritics(first)
+    if marks & {"acute", "grave", "circumflex", "iota_subscript", "iota_adscript"} or has_diaeresis(second):
+        return None
+    pair = base + get_base_char(second)
+    return pair if pair in _DIPHTHONG_MAP else None
+
+
 # Gamma nasals - γ before certain consonants
 GAMMA_NASALS = {
     'γγ': ('ng', 'ng', 'ng'),
@@ -360,7 +372,8 @@ class GreekTransliterator:
         # leaves it silent — the subscript iota is not pronounced.
         if has_iota_subscript(char) and self.options.show_iota_subscript:
             if self.options.scheme == TransliterationScheme.SBL:
-                result = self._IOTA_SUBSCRIPT_MACRON.get(result, result)
+                if self.options.mark_vowel_length:
+                    result = self._IOTA_SUBSCRIPT_MACRON.get(result, result)
             elif self.options.scheme == TransliterationScheme.SIMPLE:
                 result += 'i'
 
@@ -419,13 +432,19 @@ class GreekTransliterator:
                 i += 1
                 continue
 
+            # A slot belongs to a Greek word only. Literal labels, punctuation
+            # and adjacent non-Greek letters never consume a formatted word.
+            if is_phonetic and (not units or units[-1][3]):
+                result.append(None)
+
             # Check for gamma nasals (two-character sequences)
             if self.options.use_gamma_nasal and i + 1 < len(text):
                 two_char = get_base_char(char) + get_base_char(text[i + 1])
                 if two_char in GAMMA_NASALS:
                     emission = GAMMA_NASALS[two_char][idx]
-                    result.append(emission)
-                    if is_phonetic:
+                    if not is_phonetic:
+                        result.append(emission)
+                    else:
                         # Gamma-nasal first half (n) and second half (g/k/x/ch)
                         # syllabify separately: an-gel-os, not a-ngelos.
                         units.append((emission[0], False, False, False))
@@ -437,51 +456,35 @@ class GreekTransliterator:
             # Check for diphthongs
             if self.options.use_diphthongs and i + 1 < len(text):
                 next_char = text[i + 1]
-                next_base = get_base_char(next_char)
+                pair = _diphthong(char, next_char)
+                if pair:
+                    translit = _DIPHTHONG_MAP[pair][idx]
+                    # ηυ carries a macron in the SBL mapping; strip it
+                    # when vowel-length marking is disabled.
+                    if (self.options.scheme == TransliterationScheme.SBL
+                            and not self.options.mark_vowel_length):
+                        translit = translit.replace('ē', 'e').replace('Ē', 'E')
 
-                # Check if next vowel has diaeresis (breaks diphthong)
-                if not has_diaeresis(next_char):
-                    two_base = base + next_base
-                    matched_diphthong = False
+                    # Breathing on a Greek diphthong is typographically written
+                    # over the SECOND vowel (αἷ, οὕ, εὑ). Read both vowels.
+                    rough_on_diphthong = (
+                        has_rough_breathing(char) or has_rough_breathing(next_char)
+                    )
+                    if rough_on_diphthong and self.options.show_rough_breathing:
+                        if base.isupper():
+                            translit = 'H' + translit.lower()
+                        else:
+                            translit = 'h' + translit
 
-                    for pattern, translits in DIPHTHONGS:
-                        if two_base == pattern:
-                            translit = translits[idx]
-
-                            # ηυ carries a macron in the SBL mapping; strip it
-                            # when vowel-length marking is disabled.
-                            if (self.options.scheme == TransliterationScheme.SBL
-                                    and not self.options.mark_vowel_length):
-                                translit = translit.replace('ē', 'e').replace('Ē', 'E')
-
-                            # Breathing on a Greek diphthong is typographically written
-                            # over the SECOND vowel (αἷ, οὕ, εὑ). Read both vowels.
-                            rough_on_diphthong = (
-                                has_rough_breathing(char) or has_rough_breathing(next_char)
-                            )
-                            if rough_on_diphthong and self.options.show_rough_breathing:
-                                if base.isupper():
-                                    translit = 'H' + translit.lower()
-                                else:
-                                    translit = 'h' + translit
-
-                            # Handle iota subscript (rare on diphthongs, but possible).
-                            # Phonetic (Erasmian) leaves it silent.
-                            if (has_iota_subscript(char)
-                                    and self.options.show_iota_subscript
-                                    and self.options.scheme != TransliterationScheme.PHONETIC):
-                                translit += 'i'
-
-                            result.append(translit)
-                            if is_phonetic:
-                                accent = _has_accent(char) or _has_accent(next_char)
-                                units.append((translit, accent, True, False))
-                            i += 2
-                            matched_diphthong = True
-                            break
-
-                    if matched_diphthong:
-                        continue
+                    if self.options.show_accents:
+                        translit = self._apply_accent(translit, get_base_and_diacritics(next_char)[1])
+                    if not is_phonetic:
+                        result.append(translit)
+                    else:
+                        accent = _has_accent(char) or _has_accent(next_char)
+                        units.append((translit, accent, True, False))
+                    i += 2
+                    continue
 
             # Handle rho with rough breathing
             if base in ('ρ', 'Ρ'):
@@ -491,8 +494,9 @@ class GreekTransliterator:
                         translit = 'Rh'
                     else:
                         translit = 'rh'
-                result.append(translit)
-                if is_phonetic:
+                if not is_phonetic:
+                    result.append(translit)
+                else:
                     units.append((translit, False, False, False))
                 i += 1
                 continue
@@ -501,8 +505,9 @@ class GreekTransliterator:
             if base in GREEK_VOWELS:
                 add_h = has_rough_breathing(char) and self.options.show_rough_breathing
                 vowel_str = self.transliterate_vowel(char, add_h)
-                result.append(vowel_str)
-                if is_phonetic:
+                if not is_phonetic:
+                    result.append(vowel_str)
+                else:
                     units.append((vowel_str, _has_accent(char), True, False))
                 i += 1
                 continue
@@ -510,8 +515,9 @@ class GreekTransliterator:
             # Handle consonants
             if base in GREEK_CONSONANTS:
                 cons = self.transliterate_consonant(char)
-                result.append(cons)
-                if is_phonetic:
+                if not is_phonetic:
+                    result.append(cons)
+                else:
                     units.append((cons, False, False, False))
                 i += 1
                 continue
@@ -520,12 +526,11 @@ class GreekTransliterator:
             result.append(char)
             i += 1
 
-        output = ''.join(result)
-        if is_phonetic and units:
-            output = self._format_phonetic_with_stress(output, units)
-        return output
+        if is_phonetic:
+            return self._format_phonetic_with_stress(result, units)
+        return ''.join(result)
 
-    def _format_phonetic_with_stress(self, output: str, units: list) -> str:
+    def _format_phonetic_with_stress(self, output: list, units: list) -> str:
         """Hyphenate Greek output and uppercase the stressed syllable.
 
         Each vowel/diphthong unit is a syllable nucleus. Intervening
@@ -588,26 +593,9 @@ class GreekTransliterator:
             ]
             formatted_words.append('-'.join(parts))
 
-        # Replace each Latin-letter run in `output` with the next formatted word.
-        rebuilt: list[str] = []
-        word_idx = 0
-        i = 0
-        while i < len(output):
-            ch = output[i]
-            if ch.isalpha():
-                start = i
-                while i < len(output) and output[i].isalpha():
-                    i += 1
-                if word_idx < len(formatted_words):
-                    rebuilt.append(formatted_words[word_idx])
-                    word_idx += 1
-                else:
-                    rebuilt.append(output[start:i])
-            else:
-                rebuilt.append(ch)
-                i += 1
-        return ''.join(rebuilt)
-    
+        words_iter = iter(formatted_words)
+        return ''.join(next(words_iter) if part is None else part for part in output)
+
     def _is_greek(self, char: str) -> bool:
         """Check if a character is Greek."""
         base = get_base_char(char)
@@ -628,6 +616,7 @@ class GreekTransliterator:
         }
         
         i = 0
+        next_available = 0
         while i < len(text):
             char = text[i]
             base = get_base_char(char)
@@ -655,15 +644,13 @@ class GreekTransliterator:
             
             analysis['characters'].append(char_info)
             
-            # Check for diphthongs
-            if i + 1 < len(text) and base in GREEK_VOWELS:
-                next_base = get_base_char(text[i + 1])
-                two_base = base + next_base
-                for pattern, _ in DIPHTHONGS:
-                    if two_base == pattern:
-                        analysis['diphthongs'].append((i, pattern, char + text[i + 1]))
-                        break
-            
+            # Match the renderer's non-overlapping vowel groups.
+            if self.options.use_diphthongs and i >= next_available and i + 1 < len(text):
+                pair = _diphthong(char, text[i + 1])
+                if pair:
+                    analysis['diphthongs'].append((i, pair, text[i:i + 2]))
+                    next_available = i + 2
+
             # Check for gamma nasals
             if i + 1 < len(text):
                 two_char = base + get_base_char(text[i + 1])

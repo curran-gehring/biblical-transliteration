@@ -6,7 +6,7 @@ three schemes:
 - ``SBL`` — Society of Biblical Literature academic conventions, with full
   diacritics for begadkefat spirantization (ḇ ḡ ḏ ḵ p̄ ṯ), shewa, qamats,
   and proper distinctions between ḥet/ṭet/ṣade/qof.
-- ``SIMPLE`` — ASCII-friendly approximation suitable for non-academic use.
+- ``SIMPLE`` — reader-friendly approximation retaining ḥ suitable for non-academic use.
 - ``PHONETIC`` — modern Hebrew pronunciation hints (e.g. vav as ``v``,
   qof as ``k``).
 """
@@ -266,9 +266,13 @@ class HebrewTransliterator:
                         last = units[-1]
                         units[-1] = (last[0], last[1], last[2], True, last[4])
                 elif not self._is_combining_mark(char):
-                    if not (is_phonetic and char == '/'):
+                    internal_slash = (
+                        char == '/' and units and not units[-1][3] and i + 1 < len(chars)
+                        and (self._is_hebrew(chars[i + 1]) or chars[i + 1] == self._DIVINE_SENTINEL)
+                    )
+                    if not internal_slash:
                         result.append(char)
-                    if is_phonetic and units and not units[-1][3] and char != '/':
+                    if units and not units[-1][3] and not internal_slash:
                         last = units[-1]
                         units[-1] = (last[0], last[1], last[2], True, last[4])
                 i += 1
@@ -292,9 +296,12 @@ class HebrewTransliterator:
                 j += 1
 
             transliterated = self._process_character(char, marks, chars, i)
-            result.append(transliterated)
-
-            if is_phonetic:
+            if not is_phonetic:
+                result.append(transliterated)
+            else:
+                # Only a Hebrew word creates a placeholder for stress formatting.
+                if not units or units[-1][3]:
+                    result.append(None)
                 # Prepositive/postpositive te'amim sit on a word's first/last
                 # letter whatever its stress, so they cannot locate it.
                 has_taam = any('֑' <= m <= '֯' and m not in POSITIONAL_TEAMIM
@@ -329,7 +336,7 @@ class HebrewTransliterator:
                     all(c.lower() in 'aeiou' for c in unit_text)
                     or unit_text.lower() in {'oh', 'ee', 'oo', 'ah', 'eh', 'ey', 'oy', 'ai'}
                 )
-                if only_vowel and units and not units[-1][2]:
+                if only_vowel and units and not units[-1][3] and not units[-1][2]:
                     prev_text, prev_taam, _, prev_break, prev_vtag = units[-1]
                     units[-1] = (prev_text + unit_text, prev_taam or has_taam, True,
                                  prev_break or ends_word, prev_vtag or vtag)
@@ -338,16 +345,11 @@ class HebrewTransliterator:
 
             i = j
 
-        output = ''.join(result)
-        output = self._post_process(output)
-
-        if is_phonetic and units:
+        if is_phonetic:
             word_keys = self._hebrew_word_keys(hebrew_text)
-            output = self._format_phonetic_with_stress(output, units, word_keys)
-            # A mappiq-he's audible /h/ collides with an h-final vowel digraph
-            # (qamats "ah", holam "oh", segol "eh"): הַלְלוּיָהּ → "YAHH", אֱלוֹהַּ
-            # → "ahh". No Hebrew sound is /hh/, so one 'h' represents both.
-            output = re.sub(r'([hH])\1+', r'\1', output)
+            output = self._format_phonetic_with_stress(result, units, word_keys).strip()
+        else:
+            output = self._post_process(''.join(result))
 
         # Swap the divine-name sentinel for its final rendering last, so the
         # replacement text is immune to syllabification and stress markup.
@@ -417,12 +419,12 @@ class HebrewTransliterator:
         cur: list = []
 
         def flush():
-            if cur:
+            if any(self._is_hebrew(c) for c in cur):
                 w = ''.join(cur)
                 pointed = self._strip_teamim(w).replace('/', '')
                 skeleton = ''.join(c for c in w if self._is_hebrew(c))
                 words.append((pointed, skeleton))
-                cur.clear()
+            cur.clear()
 
         for ch in text:
             if self._is_hebrew(ch):
@@ -452,7 +454,7 @@ class HebrewTransliterator:
             return skeleton[sk]
         return None
 
-    def _format_phonetic_with_stress(self, output: str, units: list,
+    def _format_phonetic_with_stress(self, output: list, units: list,
                                      word_keys: Optional[list] = None) -> str:
         """Hyphenate Phonetic output and capitalize the te'am-bearing syllable.
 
@@ -516,37 +518,18 @@ class HebrewTransliterator:
             ]
             formatted_words.append('-'.join(p for p in parts if p))
 
-        # Replace each Hebrew-letter run in `output` with the formatted word.
-        # A "Hebrew letter run" is any maximal substring of letters; we keep
-        # everything else (spaces, /, punctuation) as-is.
-        rebuilt: list[str] = []
-        word_idx = 0
-        i = 0
-        while i < len(output):
-            ch = output[i]
-            if ch.isalpha() or ch == 'ʾ' or ch == 'ʿ':  # ʾ ʿ kept as letters
-                # capture run of letters (and any combining marks) as one word
-                start = i
-                while i < len(output) and (output[i].isalpha() or output[i] in 'ʾʿ'):
-                    i += 1
-                if word_idx < len(formatted_words):
-                    word = formatted_words[word_idx]
-                    word_idx += 1
-                else:
-                    word = output[start:i]
-                # An inseparable prefix fused directly onto the masked divine
-                # name (לַיהוָה → la-Adonai) is proclitic: it carries no stress
-                # of its own and needs a separator before the substitute that is
-                # spliced in later. A space or maqaf between the two already
-                # supplies both, so this only fires on direct fusion.
-                if i < len(output) and output[i] == self._DIVINE_SENTINEL:
-                    word = word.lower() + '-'
-                rebuilt.append(word)
-            else:
-                rebuilt.append(ch)
-                i += 1
-        return ''.join(rebuilt)
-    
+        words_iter = iter(formatted_words)
+        for i, part in enumerate(output):
+            if part is not None:
+                continue
+            # Collapse h-final vowel + mappiq he only within generated words.
+            word = re.sub(r'([hH])\1+', r'\1', next(words_iter))
+            if i + 1 < len(output) and output[i + 1] == self._DIVINE_SENTINEL:
+                # Fused prefixes are unstressed before the divine name.
+                word = word.lower() + '-'
+            output[i] = word
+        return ''.join(output)
+
     def _is_hebrew(self, char: str) -> bool:
         """Check if character is a Hebrew letter."""
         return '\u05D0' <= char <= '\u05EA'
