@@ -743,3 +743,42 @@ def test_hebrew_maqaf_is_word_boundary(heb):
     assert heb.transliterate("רוּחַ־", scheme=HScheme.PHONETIC) == "ROO-ahḥ-"
     # closed syllable before maqaf still reads qatan
     assert heb.transliterate("אֶת־כָּל־", scheme=HScheme.SBL) == "ʾeṯ-kol-"
+
+
+@pytest.mark.parametrize("surface,expected", [
+    ("John ὁ λόγος", "John HAH LAH-gahs"),
+    ("xλόγοςA/Bὁ!", "xLAH-gahsA/BHAH!"),
+    ("ἰσχύι", "ees-KHOO-ee"),
+    ("πρόιμον", "PRAH-ee-mahn"),
+    ("Ἠσαΐας", "Ay-sah-EE-ahs"),
+])
+def test_greek_phonetic_word_spans(grk, surface, expected):
+    assert grk.transliterate(surface, scheme=GScheme.PHONETIC) == expected
+
+
+@pytest.mark.parametrize("surface,expected", [
+    ("Gen שָׁלוֹם", "Gen shah-LOHM"),
+    ("Ahhh/aaaשָׁלוֹםJohnמֶלֶךְ!", "Ahhh/aaashah-LOHMJohnMEH-lekh!"),
+    ("Gen 1/2 מֹשֶׁה", "Gen 1/2 moh-SHEH"),
+])
+def test_hebrew_phonetic_word_spans(heb, surface, expected):
+    assert heb.transliterate(surface, scheme=HScheme.PHONETIC) == expected
+
+
+def test_greek_vowel_groups(grk):
+    assert grk.transliterate("ἰσχύι") == "ischyi"
+    for word in ("ἰσχύι", "Ἠσαΐας", "πρόιμον"):
+        assert grk.analyze(word)["diphthongs"] == []
+    assert grk.analyze("αυι")["diphthongs"] == [(0, "αυ", "αυ")]
+    assert GreekTransliterator(GOpts(use_diphthongs=False)).analyze("ου")["diphthongs"] == []
+
+
+def test_greek_diphthong_accents():
+    t = GreekTransliterator(GOpts(show_accents=True))
+    assert t.transliterate("καί καὶ πνεῦμα αἷμα") == "kai\u0301 kai\u0300 pneu\u0302ma hai\u0302ma"
+    assert t.transliterate("καί καὶ", scheme=GScheme.PHONETIC) == "KAI\u0301 KAI\u0300"
+
+
+def test_greek_subscript_without_length():
+    t = GreekTransliterator(GOpts(mark_vowel_length=False))
+    assert t.transliterate("η ῃ ω ῳ ᾳ ᾼ ῌ ῼ") == "e e o o a A E O"
