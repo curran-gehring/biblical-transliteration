@@ -386,3 +386,16 @@ def test_a_word_does_not_see_the_letters_of_the_word_before_it():
 ])
 def test_a_short_o_before_a_doubled_letter_does_not_need_an_accent(word, sbl):
     assert HebrewTransliterator().transliterate(word, HebrewScheme.SBL) == sbl
+
+
+# The explicit qamats qatan sign (U+05C7) is a vowel like the others: an aleph with it is read, and a letter with dagesh
+# after it is doubled.
+@pytest.mark.parametrize("word, sbl, simple, phonetic", [
+    ("וְאׇכְלָה", "wǝʾoḵlāh", "veokhlah", "veh-ohkh-LAH"),
+    ("לְאׇהֳלוֹ", "lǝʾohŏlô", "leoholo", "leh-oh-hoh-LOH"),
+    ("חׇגֵּנוּ", "ḥoggēnû", "ḥoggenu", "ḥoh-GEH-noo"),
+])
+def test_explicit_qamats_qatan_is_a_vowel(word, sbl, simple, phonetic):
+    heb = HebrewTransliterator()
+    assert [heb.transliterate(word, scheme) for scheme in (HebrewScheme.SBL, HebrewScheme.SIMPLE, HebrewScheme.PHONETIC)] \
+        == [sbl, simple, phonetic]
