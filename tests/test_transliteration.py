@@ -296,7 +296,8 @@ def test_hebrew_holam_male_mater_unchanged(heb, surface, sbl, simple, phonetic, 
 # (closed syllable). The fix must not make these vocal.
 SHEWA_AFTER_QAMATS_QATAN_CASES = [
     ("חָכְמָה", "ḥoḵmāh", "ḥokhmah", "ḥohkh-MAH", "qamats qatan (wisdom) → silent shewa"),
-    ("אָכְלָה", "ʾoḵlāh", "okhlah",  "ohkh-LAH",   "qamats qatan (food) → silent shewa"),
+    ("לְאָכְלָה", "lǝʾoḵlāh", "leokhlah", "leh-ohkh-LAH", "qamats qatan (for food) → silent shewa"),
+    ("אָכְלָה", "ʾāḵǝlāh", "akhelah", "ah-kheh-LAH", "without a prefix the Bible has it as 'she ate': gadol"),
     ("קָדְשִׁי", "qoḏšî",  "qodshi",  "kohd-SHEE",  "qamats qatan (my holiness) → silent shewa"),
 ]
 
@@ -552,7 +553,7 @@ def test_phonetic_mappiq_he_no_double_h(heb, surface, phonetic, why):
 # stacked patach+hiriq doesn't read as an "ah-i" hiatus ("LAHIM").
 def test_phonetic_qere_ayi_glide(heb):
     out = heb.transliterate("יְרוּשָׁלִַם", scheme=HScheme.PHONETIC)
-    assert out == "yeh-roo-shah-LAHYIM", out
+    assert out == "yeh-roo-shah-LAH-yim", out
     assert "LAHIM" not in out  # hiatus removed
     # Plain closed hiriq (no stacked a-vowel) is untouched — no spurious glide:
     assert heb.transliterate("מִשְׁפָּט", scheme=HScheme.PHONETIC) == "mish-PAHT"

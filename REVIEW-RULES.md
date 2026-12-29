@@ -12,10 +12,14 @@ paths: biblical_transliteration/hebrew.py tests/test_transliteration.py tests/te
 ## Hebrew rules
 paths: biblical_transliteration/hebrew.py biblical_transliteration/data/* tools/build_stress_lexicon.py
 
+- Phonetic writes the /aj/ diphthong "ai", never "ay", which English readers take for /ei/ ("day").
+- Phonetic merges a vowel-only emission into the letter before it only for a vav vowel. An aleph or ayin also emits only its vowel, but it opens its own syllable (מַלְאָךְ mahl-AHKH).
 - Any table keyed by Hebrew text is NFC-normalized when loaded, because `transliterate()` NFC-normalizes its input and NFC reorders marks (shin dot against vowel). The stress lexicon shipped with raw source-order keys that never matched.
 - Chet (ח) is `ḥ` in every scheme, Phonetic included, with `Ḥ` when stressed. `kh` belongs to soft kaf, and `ch` reads as a hard /k/. It was changed three times (`ch`, `kh`, `ḥ`); the tests assert `"ch" not in` the output.
 - The maqaf is a word boundary for syllabification, stress, qamats qatan, furtive patach and the lexicon lookup. Shuruk is told apart from a consonantal vav with dagesh by whether the previous consonant in the same word carries a vowel point (`_prev_consonant_has_vowel`) (shuruk detection was a v0.4.0 fix, pinned by `test_hebrew_consonantal_vav_dagesh_not_shuruk`).
-- Phonetic stress comes from te'amim first, then the OSHB lexicon, then the rule fallback. Regenerate `data/stress_lexicon.json` with `tools/build_stress_lexicon.py`; do not hand-edit it.
+- Phonetic stress comes from te'amim first (`_stressed_consonant`: the last one that is not positional; silluq on a word with no other accent; never one before maqaf), then the OSHB lexicon, then the rule fallback. Taking the first accent, or trusting geresh muqdam, put the stress of about 11,000 words of the Bible on the wrong syllable until 0.6.0.
+- Qamats qatan is decided by accents and meteg, then `data/qamats_lexicon.json`, then the begadkefat after the shewa. A rule that reads every qamats before a shewa as short breaks the article (הָרְשָׁעִים hārǝšāʿîm) and 3fs verbs (יָלְדָה yālǝḏāh).
+- Both lexicons store only what the rules get wrong, so after a rule change regenerate them, qamats first, with `tools/build_qamats_lexicon.py` and `tools/build_stress_lexicon.py`; do not hand-edit them.
 
 ## Greek rules
 paths: biblical_transliteration/greek.py tests/test_transliteration.py
