@@ -483,6 +483,8 @@ class HebrewTransliterator:
         if len(skeleton) > 4 and (last == 'I' and skeleton[-2:] == 'ני' and before in (patach, '\u05B5', 'U')
                                   or last == 'U' and skeleton[-2:] in ('נו', 'הו')):
             return 2                                        # -anî, -ēnî, -ûnî "me", -nû, -hû; not ʾaḏmōnî, têmānî
+        if last == 'U' and skeleton[-2:] == 'נו' and before == '\u05B5':
+            return 2                                        # ḥaggēnû "our feast"
         if len(skeleton) == 3 and last == patach and (
                 before == '\u05B9' and skeleton[1] in 'אהחע'
                 or before == '\u05B5' and skeleton[2] in 'חע' and skeleton[0] not in 'אינת'):
@@ -1059,7 +1061,7 @@ class HebrewTransliterator:
                     if self._is_hebrew(chars[k]):
                         # Check if this consonant had a vowel
                         for m in range(k + 1, index):
-                            if chars[m] in ['\u05B4', '\u05B5', '\u05B6', '\u05B7', '\u05B8', '\u05B9', '\u05BB']:
+                            if chars[m] in FULL_VOWELS - HATAFS:
                                 has_preceding_vowel = True
                                 break
                         break
@@ -1407,9 +1409,7 @@ class HebrewTransliterator:
                     '\u05B9' in following[0][1] or DAGESH in following[0][1]):
                 return False  # the aleph opens the syllable that the vav spells (מְאוּמָה)
 
-            if prev_vowels and not any(v in aleph_vowels for v in
-                ['\u05B0', '\u05B1', '\u05B2', '\u05B3', '\u05B4', '\u05B5',
-                 '\u05B6', '\u05B7', '\u05B8', '\u05B9', '\u05BB']):
+            if prev_vowels and not (FULL_VOWELS | {SHEWA}) & set(aleph_vowels):
                 return True
         
         # He as mater lectionis (silent at end of word after vowel)
