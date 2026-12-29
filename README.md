@@ -123,11 +123,11 @@ the Python ecosystem at the time of writing.
 - **Greek text is assumed Koine.** Modern Greek and Classical Greek work
   with the `SBL` and `SIMPLE` schemes, but `PHONETIC` is calibrated for
   Koine and may not match what you expect for Classical or Modern texts.
-- **Qamats qatan detection is rule-based**, not perfect. Texts with
-  explicit U+05C7 marking (modern WLC) work reliably; older texts using
-  the ambiguous U+05B8 may occasionally guess wrong. Meteg is not
-  consulted, so a meteg-disambiguated qamats gadol (e.g. חָֽכְמָה "she was
-  wise" vs חָכְמָה "wisdom") is still read as qatan.
+- **Qamats qatan detection is not perfect.** Explicit U+05C7 marking is
+  always right. For the ambiguous U+05B8 the accents, meteg and spelling
+  decide first (חָֽכְמָה "she was wise" is gadol, חָכְמָה "wisdom" qatan), then
+  a lexicon of biblical forms, then a rule. A form with both readings and
+  no meteg gets its more frequent one (אָכְלָה "she ate", not "food").
 - **Unpointed Hebrew gets consonant-skeleton output.** BeGaD KeFaT letters
   default to their stop values (`b g d k p t`) since there is no dagesh
   information; final kaf/pe keep the spirant (post-vocalic position).
@@ -181,10 +181,15 @@ Transliteration rules were developed against the
 and validated against verses from the
 [CATSS](https://github.com/curran-gehring/catss) parallel corpus.
 
-The phonetic stress lexicon (`biblical_transliteration/data/stress_lexicon.json`)
+The stress lexicon (`biblical_transliteration/data/stress_lexicon.json`)
 is derived from the cantillation accents of the Westminster Leningrad Codex as
 encoded by the **[Open Scriptures Hebrew Bible](https://hb.openscriptures.org/)**
 ([morphhb](https://github.com/openscriptures/morphhb)), used under the
 [Creative Commons Attribution 4.0 International License](https://creativecommons.org/licenses/by/4.0/).
 The bundled file contains only derived stress positions; regenerate it with
 [`tools/build_stress_lexicon.py`](tools/build_stress_lexicon.py).
+
+The qamats lexicon (`biblical_transliteration/data/qamats_lexicon.json`) is
+derived from the morphology of the same source, with the lemmas of Strong's
+Hebrew dictionary (public domain), by
+[`tools/build_qamats_lexicon.py`](tools/build_qamats_lexicon.py).
