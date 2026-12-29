@@ -74,7 +74,7 @@ Each transliterator supports three output styles via `TransliterationScheme`:
   uppercase and lowercase
 - Breathing marks read off either vowel of a diphthong
 - Iota subscript (macron-only `ā ē ō` in SBL so it can't collide with the
-  αι diphthong; `i` appended in Simple; silent in Phonetic)
+  αι diphthong; not written in Simple or Phonetic, since it is silent)
 - Final sigma (ς)
 - Koine-correct phonemes in SBL/Simple — β = `b` (not modern `v`),
   φ = `ph` (not modern `f`), υ = `u` in diphthongs; the `PHONETIC`

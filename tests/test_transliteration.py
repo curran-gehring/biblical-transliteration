@@ -629,9 +629,10 @@ def test_greek_erasmian_phonetic(grk, surface, phonetic, why):
 
 
 def test_greek_phonetic_iota_subscript_silent(grk):
-    """Erasmian does not pronounce subscript iota; Simple still appends 'i'."""
+    """A subscript iota is not pronounced, so Phonetic and Simple leave it out: "toi" would read as τοῖ."""
     assert grk.transliterate("τῇ", scheme=GScheme.PHONETIC) == "TAY"
-    assert grk.transliterate("τῇ", scheme=GScheme.SIMPLE).endswith("i")
+    assert grk.transliterate("τῷ τῇ ᾧ ἡμέρᾳ ᾨδῇ", scheme=GScheme.SIMPLE) == "to te ho hemera Ode"
+    assert grk.transliterate("οἱ τοῖς", scheme=GScheme.SIMPLE) == "hoi tois"
 
 
 def test_greek_iota_subscript_distinct_from_diphthong(grk):

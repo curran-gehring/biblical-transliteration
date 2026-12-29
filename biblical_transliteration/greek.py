@@ -271,7 +271,7 @@ class TransliterationOptions:
     mark_vowel_length: bool = True          # η → ē, ω → ō (SBL only)
     
     # Iota subscript
-    show_iota_subscript: bool = True        # ᾳ → āi or ā
+    show_iota_subscript: bool = True        # ᾳ → ā (SBL only)
     
     # Accents (typically not shown in transliteration)
     show_accents: bool = False
@@ -368,14 +368,11 @@ class GreekTransliterator:
             result = result.replace('Ē', 'E').replace('Ō', 'O')
 
         # Iota subscript: SBL renders as macron-only (ᾳ → ā) so it doesn\'t
-        # collide with the αι diphthong. Simple keeps \'i\'. Phonetic (Erasmian)
-        # leaves it silent — the subscript iota is not pronounced.
-        if has_iota_subscript(char) and self.options.show_iota_subscript:
-            if self.options.scheme == TransliterationScheme.SBL:
-                if self.options.mark_vowel_length:
-                    result = self._IOTA_SUBSCRIPT_MACRON.get(result, result)
-            elif self.options.scheme == TransliterationScheme.SIMPLE:
-                result += 'i'
+        # collide with the αι diphthong. The other schemes leave it out: it is
+        # not pronounced, and "toi" for τῷ would read as τοῖ.
+        if (has_iota_subscript(char) and self.options.show_iota_subscript
+                and self.options.scheme == TransliterationScheme.SBL and self.options.mark_vowel_length):
+            result = self._IOTA_SUBSCRIPT_MACRON.get(result, result)
 
         if self.options.show_accents:
             result = self._apply_accent(result, diacritics)
