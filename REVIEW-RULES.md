@@ -26,6 +26,7 @@ paths: biblical_transliteration/greek.py tests/test_transliteration.py
 
 - SBL and Simple are Koine: β is `b`, φ is `ph`, υ in a diphthong is `u`. Only PHONETIC is Erasmian (χ `kh`, φ `f`). Modern-Greek values (`v`, `f`) in the first two schemes are wrong.
 - In SBL an iota subscript is a macron-only vowel (`ā ē ō`) so it cannot collide with the αι diphthong. Simple and Phonetic do not write it: τῷ is `to`, since `toi` reads as τοῖ (Curran, 2026-12-29). A diaeresis breaks a diphthong, and repeated or uppercase diphthongs must not fall through to the single-letter path.
+- Phonetic writes omicron as FirstWord's Greek audio says it, never "ah" (Curran, 2026-12-30): `o` where a consonant closes the syllable (`LOH-gos`), `oh` where nothing does (τό `TOH`), since a bare `to` reads as τοῦ.
 - Do not keep an option nothing reads (`show_smooth_breathing` was dead and removed after review).
 
 ## Changing output

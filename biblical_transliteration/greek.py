@@ -80,13 +80,13 @@ GREEK_CONSONANTS = {
 # Base vowels (without diacritics): (SBL, Simple, Phonetic/Koine)
 GREEK_VOWELS = {
     # Phonetic column = Erasmian (Mounce-style seminary) spelled for an American
-    # English reader: η→ay (obey), ι→ee, υ→oo, ο→ah (short /o/), ω→oh, α→ah, ε→eh.
+    # English reader: η→ay (obey), ι→ee, υ→oo, ο→o (oh at a syllable's end), ω→oh, α→ah, ε→eh.
     # Uppercase
     'Α': ('A', 'A', 'Ah'),
     'Ε': ('E', 'E', 'Eh'),
     'Η': ('Ē', 'E', 'Ay'),     # Eta - Erasmian long "ay" as in "obey"
     'Ι': ('I', 'I', 'Ee'),
-    'Ο': ('O', 'O', 'Ah'),     # Omicron - Erasmian short /o/ ≈ American "ah"
+    'Ο': ('O', 'O', 'O'),      # Omicron - short /o/; "oh" in an open syllable (_format_phonetic_with_stress)
     'Υ': ('Y', 'Y', 'Oo'),     # Upsilon - Erasmian /y/, English approx "oo"
     'Ω': ('Ō', 'O', 'Oh'),     # Omega - long "oh"
     # Lowercase
@@ -94,7 +94,7 @@ GREEK_VOWELS = {
     'ε': ('e', 'e', 'eh'),
     'η': ('ē', 'e', 'ay'),     # Eta - Erasmian long "ay" as in "obey"
     'ι': ('i', 'i', 'ee'),
-    'ο': ('o', 'o', 'ah'),     # Omicron - Erasmian short /o/ ≈ American "ah"
+    'ο': ('o', 'o', 'o'),      # Omicron - short /o/; "oh" in an open syllable (_format_phonetic_with_stress)
     'υ': ('y', 'y', 'oo'),     # Upsilon - Erasmian /y/, English approx "oo"
     'ω': ('ō', 'o', 'oh'),     # Omega - long "oh"
 }
@@ -552,7 +552,7 @@ class GreekTransliterator:
         for word_units in words:
             if not word_units:
                 continue
-            syllables: list[dict] = []  # {"text": str, "stressed": bool}
+            syllables: list[dict] = []  # {"text": str, "stressed": bool, "open_omicron": bool}
             pending_cons: list[str] = []
             for text, has_accent, is_nucleus, _ in word_units:
                 if is_nucleus:
@@ -564,11 +564,12 @@ class GreekTransliterator:
                             onset = pending_cons[0]
                         else:
                             syllables[-1]["text"] += pending_cons[0]
+                            syllables[-1]["open_omicron"] = False
                             onset = ''.join(pending_cons[1:])
                     else:
                         # Word-initial cluster: all to onset.
                         onset = ''.join(pending_cons)
-                    syllables.append({"text": onset + text, "stressed": has_accent})
+                    syllables.append({"text": onset + text, "stressed": has_accent, "open_omicron": self._is_omicron(text)})
                     pending_cons = []
                 else:
                     pending_cons.append(text)
@@ -576,22 +577,27 @@ class GreekTransliterator:
             if pending_cons:
                 if syllables:
                     syllables[-1]["text"] += ''.join(pending_cons)
+                    syllables[-1]["open_omicron"] = False
                 else:
-                    syllables.append({"text": ''.join(pending_cons), "stressed": True})
+                    syllables.append({"text": ''.join(pending_cons), "stressed": True, "open_omicron": False})
 
             if not syllables:
                 continue
             if not any(s["stressed"] for s in syllables):
                 syllables[-1]["stressed"] = True
 
-            parts = [
-                (s["text"].upper() if s["stressed"] else s["text"])
-                for s in syllables
-            ]
+            # A bare "to" or "do" is read "too", which is ου: an omicron nothing closes is written "oh".
+            texts = [s["text"] + "h" if s["open_omicron"] else s["text"] for s in syllables]
+            parts = [t.upper() if s["stressed"] else t for t, s in zip(texts, syllables)]
             formatted_words.append('-'.join(parts))
 
         words_iter = iter(formatted_words)
         return ''.join(next(words_iter) if part is None else part for part in output)
+
+    @staticmethod
+    def _is_omicron(nucleus: str) -> bool:
+        """Whether a syllable's vowel, as spelled, is omicron alone, with or without a rough breathing or a written accent."""
+        return "".join(c for c in nucleus if c.isalpha()).lower() in ("o", "ho")
 
     def _is_greek(self, char: str) -> bool:
         """Check if a character is Greek."""
