@@ -524,11 +524,26 @@ def test_phonetic_hataf_qatan_and_furtive(heb):
     assert heb.transliterate("רוּחַ", scheme=HScheme.PHONETIC) == "ROO-ahḥ"        # furtive → ah
 
 
-# Greek: omicron → "ah" (Erasmian short /o/ ≈ American "ah"); ηυ → "ew".
+# Greek: omicron → "o", as it is said (LOH-gos); ηυ → "ew".
 def test_greek_phonetic_omicron_and_eta_upsilon(grk):
-    assert grk.transliterate("λόγος", scheme=GScheme.PHONETIC) == "LAH-gahs"
-    assert grk.transliterate("θεός", scheme=GScheme.PHONETIC) == "theh-AHS"
+    assert grk.transliterate("λόγος", scheme=GScheme.PHONETIC) == "LOH-gos"
+    assert grk.transliterate("θεός", scheme=GScheme.PHONETIC) == "theh-OS"
     assert grk.transliterate("ηὔξησεν", scheme=GScheme.PHONETIC) == "EW-ksay-sehn"
+
+
+# "o" where a consonant closes the syllable; "oh" where nothing does, since a bare "TO" or "DO" is read "too", which is ου.
+@pytest.mark.parametrize("surface,expected", [
+    ("ἐκλεκτός", "ehk-lehk-TOS"),
+    ("τό", "TOH"), ("τοῦ", "TOO"), ("τῷ", "TOH"), ("τόν", "TON"),
+    ("ὁ", "HOH"), ("ὅς", "HOS"), ("ὅτι", "HOH-tee"),
+    ("ἀπό", "ah-POH"), ("ἀποστέλλω", "ah-pos-TEHL-loh"),
+    ("ὄγδοος", "OG-doh-os"), ("κόσμος", "KOS-mos"), ("Ὀζίας", "Oh-ZEE-ahs"), ("Ὅρκος", "HOR-kos"),
+    ("πρόσωπον", "PROH-soh-pon"), ("οἶκος", "OY-kos"), ("οὗτος", "HOO-tos"),
+    # ξ and ψ are one letter each, and begin the next syllable (δό-ξα), so what is before them is open.
+    ("δόξα", "DOH-ksah"), ("ὄψις", "OH-psees"), ("ἔξοδος", "EH-ksoh-dos"),
+])
+def test_greek_phonetic_omicron_open_and_closed(grk, surface, expected):
+    assert grk.transliterate(surface, scheme=GScheme.PHONETIC) == expected
 
 
 # 0.5.1: a mappiq-he's audible /h/ must not double against an h-final vowel
@@ -586,14 +601,14 @@ def test_hebrew_qamats_before_glide_yod(heb, surface, sbl, simple, phonetic, why
 # ---------------------------------------------------------------------------
 
 # Phonetic column = Erasmian (Mounce-style) spelled for American English readers:
-# η→ay, ι→ee, ο→ah, ω→oh, ου→oo, ευ/ηυ→ew, χ→kh, φ→f; stressed syllable upper-cased.
+# η→ay, ι→ee, ο→o (oh at a syllable's end), ω→oh, ου→oo, ευ/ηυ→ew, χ→kh, φ→f; stressed syllable upper-cased.
 GREEK_CASES = [
-    ("λόγος",   "logos",   "logos",   "LAH-gahs",  "Plain word; oxytone-no-accent default → ultima"),
+    ("λόγος",   "logos",   "logos",   "LOH-gos",  "Plain word; oxytone-no-accent default → ultima"),
     ("Ἰησοῦς",  "Iēsous",  "Iesous",  "Ee-ay-SOOS",  "Erasmian ι→ee, η→ay, ου→oo; perispomenon stress"),
     ("πνεῦμα",  "pneuma",  "pneuma",  "PNEW-mah", "ευ→ew (few), α→ah; circumflex stress"),
-    ("υἱός",    "huios",   "huios",   "hwee-AHS",
+    ("υἱός",    "huios",   "huios",   "hwee-OS",
      "Rough breathing on SECOND vowel of diphthong; υι→wee"),
-    ("ἄγγελος", "angelos", "angelos", "AHN-geh-lahs", "γγ → ng nasal; gamma nasal splits at syllable break"),
+    ("ἄγγελος", "angelos", "angelos", "AHN-geh-los", "γγ → ng nasal; gamma nasal splits at syllable break"),
     ("ῥῆμα",    "rhēma",   "rhema",   "RHAY-mah",  "Initial rho with rough breathing; η→ay"),
     ("αἷμα",    "haima",   "haima",   "HAI-mah",
      "Diphthong + rough breathing on iota; αι→ai (aisle)"),
@@ -614,10 +629,10 @@ def test_greek_golden(grk, surface, sbl, simple, phonetic, why):
 GREEK_ERASMIAN_CASES = [
     ("ἀγάπη",  "ah-GAH-pay", "η→ay (obey), not bare e → 'agap' read as 'uh-gape'"),
     ("ψυχή",   "psoo-KHAY",  "χ→kh (not ch=/tʃ/), υ→oo, η→ay"),
-    ("θεός",   "theh-AHS",    "ε→eh, ο→o, θ→th"),
+    ("θεός",   "theh-OS",    "ε→eh, ο→o, θ→th"),
     ("φῶς",    "FOHS",       "φ→f, ω→oh"),
     ("εἰρήνη", "ay-RAY-nay", "ει→ay and η→ay both render the long-a sound"),
-    ("κύριος", "KOO-ree-ahs", "υ→oo, ι→ee"),
+    ("κύριος", "KOO-ree-os", "υ→oo, ι→ee"),
     ("ἀρχῇ",   "ahr-KHAY",   "χ→kh; iota subscript is silent in Erasmian"),
     ("ζωή",    "zoh-AY",     "ω→oh, η→ay"),
 ]
@@ -671,7 +686,7 @@ def test_package_level_imports():
 def test_greek_uppercase_upsilon_iota_diphthong(grk):
     """Verse-initial Υἱός must render the Υι diphthong (was 'Yhios')."""
     assert grk.transliterate("Υἱός", scheme=GScheme.SBL) == "Huios"
-    assert grk.transliterate("Υἱός", scheme=GScheme.PHONETIC) == "Hwee-AHS"
+    assert grk.transliterate("Υἱός", scheme=GScheme.PHONETIC) == "Hwee-OS"
     assert grk.transliterate("ΥΙΟΣ", scheme=GScheme.SBL) == "UIOS"
 
 
@@ -748,10 +763,10 @@ def test_hebrew_maqaf_is_word_boundary(heb):
 
 
 @pytest.mark.parametrize("surface,expected", [
-    ("John ὁ λόγος", "John HAH LAH-gahs"),
-    ("xλόγοςA/Bὁ!", "xLAH-gahsA/BHAH!"),
+    ("John ὁ λόγος", "John HOH LOH-gos"),
+    ("xλόγοςA/Bὁ!", "xLOH-gosA/BHOH!"),
     ("ἰσχύι", "ees-KHOO-ee"),
-    ("πρόιμον", "PRAH-ee-mahn"),
+    ("πρόιμον", "PROH-ee-mon"),
     ("Ἠσαΐας", "Ay-sah-EE-ahs"),
 ])
 def test_greek_phonetic_word_spans(grk, surface, expected):
